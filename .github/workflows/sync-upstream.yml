@@ -59,6 +59,12 @@ jobs:
             echo "New upstream revision: $upstream_sha"
           fi
 
+      - name: Set up Node.js
+        if: steps.check.outputs.changed == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Reconcile upstream with fork changes
         if: steps.check.outputs.changed == 'true'
         working-directory: web-design
@@ -72,6 +78,7 @@ jobs:
           python3 - <<'PY'
           import os
           import pathlib
+          import runpy
           import subprocess
           import sys
           import tempfile
@@ -86,6 +93,12 @@ jobs:
           def blob(rev, path):
               return git("show", f"{rev}:{path}")
 
+          migration = runpy.run_path(str(root / ".github/scripts/sync-v1.py"))
+          migrate_v1 = (old, new) == (migration["BASE"], migration["HEAD"])
+          if migrate_v1:
+              migration["prepare"](root, upstream)
+          conflicts = []
+
           diff = git("diff", "--name-status", "--no-renames", "-z", old, new, "--", ".",
                      ":(exclude).github/workflows/**", ":(top,exclude)README.md").split(b"\0")
           if diff[-1] == b"":
@@ -95,6 +108,9 @@ jobs:
           for i in range(0, len(diff), 2):
               status, rel = diff[i].decode(), diff[i + 1].decode()
               path = root / rel
+              # Preserve the newer fork lock; npm reconciles it with the new manifest.
+              if migrate_v1 and rel == "package-lock.json":
+                  continue
               before = None if status == "A" else blob(old, rel)
               after = None if status == "D" else blob(new, rel)
               local = path.read_bytes() if path.is_file() else None
@@ -124,13 +140,23 @@ jobs:
                                *(str(name) for name in files)], capture_output=True,
                           )
                           if result.returncode:
-                              sys.stderr.write(f"Merge conflict: {rel}. No commits made.\n")
-                              sys.stderr.buffer.write(result.stdout)
-                              sys.exit(1)
-                          path.write_bytes(result.stdout)
+                              merged = None
+                              if migrate_v1 and result.returncode > 0 and rel in migration["EXPECTED"]:
+                                  merged = migration["merge_disjoint"](local, before, after)
+                              if merged is None:
+                                  conflicts.append(rel)
+                                  sys.stderr.write(f"Merge conflict: {rel}. No commits made.\n")
+                                  continue
+                              path.write_bytes(merged)
+                          else:
+                              path.write_bytes(result.stdout)
               else:
                   raise RuntimeError(f"Unsupported upstream status {status}: {rel}")
               print(f"Applied upstream {status}: {rel}")
+          if conflicts:
+              raise RuntimeError("Unresolved merge conflicts: " + ", ".join(conflicts))
+          if migrate_v1:
+              migration["finish"](root)
           PY
           npm pkg set name="web-design"
           npm pkg set repository.type="git"
@@ -153,6 +179,11 @@ jobs:
         if: steps.check.outputs.changed == 'true'
         working-directory: web-design
         run: npm test
+
+      - name: Build MCP server
+        if: steps.check.outputs.changed == 'true'
+        working-directory: web-design
+        run: npm run build:mcp --if-present
 
       - name: Build
         if: steps.check.outputs.changed == 'true'
