@@ -23,6 +23,10 @@ const validItem = (item: unknown) =>
   (item.railExpanded === undefined || typeof item.railExpanded === "boolean") &&
   (item.railModal === undefined || typeof item.railModal === "boolean") &&
   (item.collapseOnScroll === undefined || typeof item.collapseOnScroll === "boolean") &&
+  (item.hideOnScroll === undefined || typeof item.hideOnScroll === "boolean") &&
+  (item.clock24 === undefined || typeof item.clock24 === "boolean") &&
+  (item.inline === undefined || typeof item.inline === "boolean") &&
+  (item.horizontal === undefined || typeof item.horizontal === "boolean") &&
   (item.trackThickness === undefined || isTrackThickness(item.trackThickness)) &&
   (item.imagePos === undefined || isCardImagePos(item.imagePos)) &&
   (item.imageSize === undefined || (Number.isFinite(item.imageSize) && (item.imageSize as number) > 0)) &&
@@ -79,8 +83,13 @@ export const isProject = (value: unknown): value is Doc =>
 export const projectFileName = (doc: Doc) => {
   const name = (typeof doc.title === "string" ? doc.title : "")
     .trim()
-    .replace(/[\\/:*?"<>|]+/g, " ")
+    /* what no file system takes in a name: its reserved marks, and control characters */
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
+    /* a name has a length limit too, well above this */
+    .slice(0, 120)
+    /* Windows drops dots and spaces at the end of a name, which would leave a different file */
+    .replace(/[. ]+$/, "")
     .trim();
   return name ? `m3e-canvas ${name}.json` : "m3e-canvas.json";
 };
