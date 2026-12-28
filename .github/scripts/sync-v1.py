@@ -53,7 +53,7 @@ def prepare(root, upstream):
     update(root, "lib/i18n.ts", lambda s: once(
         s,
         '  resizeSize: "드래그하여 크기 변경", openLink: "링크 열기", fabPlain: "표준", fabExtended: "확장", fabScrollSwitch: "스크롤 시 축소", fabMenuAction: "메뉴 열기", dropToRemove: "삭제",',
-        '  resizeSize: "드래그하여 크기 변경", openLink: "링크 열기", fabPlain: "표준", fabExtended: "확장", fabMenuAction: "메뉴 열기", dropToRemove: "삭제",\n  fabScrollSwitch: "스크롤 시 축소"'
+        '  resizeSize: "드래그하여 크기 변경", openLink: "링크 열기", fabPlain: "표준", fabExtended: "확장", fabMenuAction: "메뉴 열기", dropToRemove: "삭제",\n  fabScrollSwitch: "스크롤 시 축소",'
     ))
 
     def normalize_prompt(s):
@@ -219,7 +219,7 @@ def update_dictionary(root):
 def finish(root):
     update(root, "lib/lang.ts", lambda s: once(
         s, 'return language.startsWith("zh") ? "zh"',
-        'return language.startsWith("vi") ? "vi" : language.startsWith("zh")'))
+        'return language.startsWith("vi") ? "vi" : language.startsWith("zh") ? "zh"'))
     update_dictionary(root)
 
     # Use the existing newer fork lock and regenerate it from the v1 manifest.

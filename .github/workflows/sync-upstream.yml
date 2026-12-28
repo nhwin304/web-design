@@ -11,6 +11,7 @@ on:
       - main
     paths:
       - .github/workflows/sync-upstream.yml
+      - .github/scripts/sync-v1.py
 
 permissions:
   contents: write
